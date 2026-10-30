@@ -28,9 +28,13 @@
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
-/** Drawing area, in pixels. */
+/* Drawing area, in pixels. The left margin holds the y axis figures and
+   follows the widest of them (see layoutOf), so a short axis ("0", "1")
+   gives the plot the width it does not need. */
 const HEIGHT = 260;
-const MARGIN = { top: 16, right: 12, bottom: 28, left: 52 };
+const MARGIN = { top: 16, right: 12, bottom: 28 };
+const TICK_GAP = 8;
+const TICK_PADDING = 4;
 const PLOT_HEIGHT = HEIGHT - MARGIN.top - MARGIN.bottom;
 const PLOT_BOTTOM = MARGIN.top + PLOT_HEIGHT;
 
@@ -46,6 +50,9 @@ const SLOT_MIN_WIDTH = 19;
 const LABEL_CHAR_WIDTH = 6.2;
 const LABEL_GAP = 4;
 const LABEL_LINE_HEIGHT = 12;
+
+/** @type {number} px between the centre of the hovered slot and the tooltip */
+const TOOLTIP_OFFSET = 10;
 
 /** Mark specs. */
 const COLUMN_MAX_WIDTH = 24;
@@ -77,6 +84,7 @@ const MARKER_RADIUS = 4;
 /**
  * @typedef {object} Layout - horizontal geometry of one render, px
  * @property {number} width - of the whole SVG
+ * @property {number} left - where the plot starts (the y axis figures sit before it)
  * @property {number} slotWidth
  */
 
@@ -107,9 +115,12 @@ function svgElement(name, attributes) {
  */
 function layoutOf(figure, spec) {
     const available = figure.querySelector('.chart-scroll').clientWidth;
-    const margins = MARGIN.left + MARGIN.right;
+    const tickCount = Math.round(spec.scale.top / spec.scale.step);
+    const widestTick = Math.max(...Array.from({ length: tickCount + 1 }, (_, tick) => spec.formatTick(tick * spec.scale.step).length));
+    const left = TICK_PADDING + widestTick * LABEL_CHAR_WIDTH + TICK_GAP;
+    const margins = left + MARGIN.right;
     const width = Math.max(available, margins + spec.slots * SLOT_MIN_WIDTH);
-    return { width, slotWidth: (width - margins) / spec.slots };
+    return { width, left, slotWidth: (width - margins) / spec.slots };
 }
 
 /**
@@ -118,7 +129,7 @@ function layoutOf(figure, spec) {
  * @returns {number} x of the centre of the slot
  */
 function slotCentre(layout, index) {
-    return MARGIN.left + layout.slotWidth * index + layout.slotWidth / 2;
+    return layout.left + layout.slotWidth * index + layout.slotWidth / 2;
 }
 
 /**
@@ -196,8 +207,8 @@ function drawFrame(figure, spec, layout) {
     for (let tick = 0; tick <= tickCount; tick += 1) {
         const value = tick * spec.scale.step;
         const y = yOf(spec, value);
-        grid.append(svgElement('line', { x1: MARGIN.left, x2: layout.width - MARGIN.right, y1: y, y2: y, class: tick === 0 ? 'chart-baseline' : 'chart-gridline' }));
-        const label = svgElement('text', { x: MARGIN.left - 8, y, class: 'chart-tick', 'text-anchor': 'end', 'dominant-baseline': 'middle' });
+        grid.append(svgElement('line', { x1: layout.left, x2: layout.width - MARGIN.right, y1: y, y2: y, class: tick === 0 ? 'chart-baseline' : 'chart-gridline' }));
+        const label = svgElement('text', { x: layout.left - TICK_GAP, y, class: 'chart-tick', 'text-anchor': 'end', 'dominant-baseline': 'middle' });
         label.textContent = spec.formatTick(value);
         axisY.append(label);
     }
@@ -248,7 +259,7 @@ function drawHits(figure, spec, layout) {
     const describe = (index) => `${longLabels[index]}: ${spec.series.map((series) => `${series.name} ${spec.formatValue(series.values[index])}`).join(', ')}`;
 
     const show = (index) => {
-        const left = MARGIN.left + layout.slotWidth * index;
+        const left = layout.left + layout.slotWidth * index;
         highlight.setAttribute('x', String(left));
         highlight.setAttribute('width', String(layout.slotWidth));
         tooltipTitle.textContent = longLabels[index];
@@ -264,11 +275,15 @@ function drawHits(figure, spec, layout) {
             row.append(key, value, name);
             return row;
         }));
-        // The tooltip sits beside the slot, flipped to the left in the right half so it stays inside the plot.
-        const centre = slotCentre(layout, index);
-        tooltip.style.setProperty('--tooltip-left', `${centre}px`);
-        tooltip.classList.toggle('is-flipped', centre > layout.width / 2);
+        // The tooltip sits to the right of the slot, or to its left when there
+        // is no room, and never past the edges of the chart: what sticks out
+        // would widen the scroll box and bring a scrollbar on a phone.
         tooltip.hidden = false;
+        const centre = slotCentre(layout, index);
+        const tooltipWidth = tooltip.offsetWidth;
+        let tooltipLeft = centre + TOOLTIP_OFFSET;
+        if (tooltipLeft + tooltipWidth > layout.width) tooltipLeft = centre - TOOLTIP_OFFSET - tooltipWidth;
+        tooltip.style.setProperty('--tooltip-left', `${Math.max(0, tooltipLeft)}px`);
     };
     const hide = () => {
         highlight.setAttribute('width', '0');
@@ -276,7 +291,7 @@ function drawHits(figure, spec, layout) {
     };
 
     spec.labels.forEach((_, index) => {
-        const hit = svgElement('rect', { x: MARGIN.left + layout.slotWidth * index, y: MARGIN.top, width: layout.slotWidth, height: PLOT_HEIGHT, class: 'chart-hit', tabindex: 0, role: 'img', 'aria-label': describe(index) });
+        const hit = svgElement('rect', { x: layout.left + layout.slotWidth * index, y: MARGIN.top, width: layout.slotWidth, height: PLOT_HEIGHT, class: 'chart-hit', tabindex: 0, role: 'img', 'aria-label': describe(index) });
         hit.addEventListener('pointerenter', () => show(index));
         hit.addEventListener('focus', () => show(index));
         hit.addEventListener('blur', hide);
@@ -350,8 +365,12 @@ function drawColumns(figure, spec, layout) {
             stackTop = top;
         });
         if (biggest > 0 && totals[index] === biggest) {
-            const label = svgElement('text', { x: slotCentre(layout, index), y: stackTop - 6, class: 'chart-value', 'text-anchor': 'middle' });
-            label.textContent = spec.formatValue(totals[index]);
+            // Kept inside the plot: on an edge column the centred text would overlap the axis or stick out.
+            const text = spec.formatValue(totals[index]);
+            const halfWidth = (text.length * LABEL_CHAR_WIDTH) / 2;
+            const x = Math.min(Math.max(slotCentre(layout, index), layout.left + halfWidth), layout.width - MARGIN.right - halfWidth);
+            const label = svgElement('text', { x, y: stackTop - 6, class: 'chart-value', 'text-anchor': 'middle' });
+            label.textContent = text;
             marks.append(label);
         }
     });

@@ -1284,13 +1284,12 @@ html.is-keyboard-input .chart-hit:focus-visible {
     vector-effect: non-scaling-stroke;
 }
 
-/* The tooltip floats over the plot at the slot; in the right half it opens to the left. */
+/* The tooltip floats over the plot beside the hovered slot (js/chart-render.js sets --tooltip-left, keeping it inside the chart). */
 .chart-tooltip {
     --tooltip-left: 0px;
     position: absolute;
     top: var(--space-2);
     left: var(--tooltip-left);
-    transform: translateX(10px);
     min-width: 150px;
     padding: var(--space-2) 0.65rem;
     border: 1px solid var(--border);
@@ -1300,10 +1299,6 @@ html.is-keyboard-input .chart-hit:focus-visible {
     font-size: 0.8rem;
     pointer-events: none;
     z-index: 2;
-}
-
-.chart-tooltip.is-flipped {
-    transform: translateX(calc(-100% - 10px));
 }
 
 .chart-tooltip-title {
