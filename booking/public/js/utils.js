@@ -178,6 +178,47 @@ export function formatMonthTitle(date, lang) {
 }
 
 /**
+ * @param {string} date - any day of the month
+ * @param {string} lang
+ * @returns {string} short month name, e.g. "ott"
+ */
+export function formatMonthShort(date, lang) {
+    return formatCivilDate(date, lang, { month: 'short' });
+}
+
+/**
+ * Figure of a chart axis: whole numbers compact from a thousand up
+ * (1200 → "1,2K" / "1.2K"), decimals kept short (0.5 → "0,5" / "0.5").
+ * @param {number} value
+ * @param {string} lang - 'it' | 'en'
+ * @returns {string}
+ */
+export function compactFigure(value, lang) {
+    const locale = lang === 'it' ? 'it-IT' : 'en-GB';
+    if (Math.abs(value) >= 1000) return `${new Intl.NumberFormat(locale, { maximumFractionDigits: 1 }).format(value / 1000)}K`;
+    return new Intl.NumberFormat(locale, { maximumFractionDigits: 1 }).format(value);
+}
+
+/**
+ * @param {number} ratio - e.g. 0.125
+ * @param {string} lang - 'it' | 'en'
+ * @param {boolean} [signed] - true to keep the plus sign ("+12,5%")
+ * @returns {string} the ratio as a percentage with at most one decimal
+ */
+export function formatPercent(ratio, lang, signed = false) {
+    return new Intl.NumberFormat(lang === 'it' ? 'it-IT' : 'en-GB', { style: 'percent', maximumFractionDigits: 1, signDisplay: signed ? 'exceptZero' : 'auto' }).format(ratio);
+}
+
+/**
+ * @param {number} value
+ * @param {string} lang - 'it' | 'en'
+ * @returns {string} a count or an average with at most one decimal, e.g. "2,5"
+ */
+export function formatCount(value, lang) {
+    return new Intl.NumberFormat(lang === 'it' ? 'it-IT' : 'en-GB', { maximumFractionDigits: 1 }).format(value);
+}
+
+/**
  * @param {string} monday
  * @param {string} lang
  * @returns {string} e.g. "19 – 25 ott 2026"

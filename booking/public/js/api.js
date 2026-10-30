@@ -197,6 +197,16 @@ export function fetchExport(from, to) {
 }
 
 /**
+ * Hotel: the confirmed stays touching the range, figures only (no guest data), for the Statistics section.
+ * @param {string} from - 'YYYY-MM-DD'
+ * @param {string} to - 'YYYY-MM-DD', not before `from`
+ * @returns {Promise<{from: string, to: string, items: {id: number, check_in: string, check_out: string, room_type: string, quoted_total: number|null, paid_amount: number|null, payment_status: string}[]}>}
+ */
+export function fetchStats(from, to) {
+    return requestJson(tenantPath(`/api/admin/stats?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`));
+}
+
+/**
  * Direct booking by the venue, born approved.
  * @param {Record<string, unknown>} payload - fields of the hotel, restaurant or facility form
  * @returns {Promise<{id: number, status: string}>}

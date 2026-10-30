@@ -2,12 +2,15 @@
  * admin.js — entry point of the manager dashboard: login, section
  * navigation, calendar (week / month, plus the day view on the time grid
  * for restaurant and facility), pending requests, direct bookings, room
- * types with their base price (hotel) and organisations (facility).
+ * types with their base price (hotel), statistics (hotel) and organisations
+ * (facility).
  */
 import { attachAddShortcut } from './add-shortcut.js';
-import { adminLogin, adminLogout, adminMe, approveRequest, cancelRequestAdmin, changePassword, createBooking, createDiscount, createPeriod, createRequester, createRoomType, deleteDiscount, deletePeriod, deleteRoomType, fetchAvailability, fetchCalendar, fetchConfig, fetchExport, fetchPricing, fetchRequesters, fetchRequests, fetchRooms, markPaid, recordDeposit, rejectRequest, requesterAction, setDayPrice, updateBooking, updateRequester, updateRoomType } from './api.js';
+import { adminLogin, adminLogout, adminMe, approveRequest, cancelRequestAdmin, changePassword, createBooking, createDiscount, createPeriod, createRequester, createRoomType, deleteDiscount, deletePeriod, deleteRoomType, fetchAvailability, fetchCalendar, fetchConfig, fetchExport, fetchPricing, fetchRequesters, fetchRequests, fetchRooms, fetchStats, markPaid, recordDeposit, rejectRequest, requesterAction, setDayPrice, updateBooking, updateRequester, updateRoomType } from './api.js';
 import { renderMonth, renderWeek, itemName } from './calendar-render.js';
 import { createCalendarView } from './calendar-view.js';
+import { renderColumnChart, renderLineChart } from './chart-render.js';
+import { CHART_DUE_COLOR, CHART_OTHER_COLOR, CHART_PAID_COLOR, CHART_SERIES_COLORS } from './constants.js';
 import { enableDragScroll } from './drag-scroll.js';
 import { attachPriceEdit, pricesOfDay, renderPriceMonth, renderPriceWeek } from './price-calendar.js';
 import { initFacilityForm } from './form-facility.js';
@@ -17,10 +20,11 @@ import { currentLanguage, initI18n, onLanguageChange, translate } from './i18n.j
 import { PasswordToggle } from './password-toggle.js';
 import { PhoneInput } from './phone-input.js';
 import { renderSlotGrid, slotGridSetup } from './slot-calendar.js';
+import { aggregateStays, niceScale, previousPeriodDate, relativeChange, statsPeriod } from './stats.js';
 import { startTapFeedback } from './tap-feedback.js';
 import { tenantSlug, venuePath } from './tenant.js';
 import { appendDetail, applyVenue, bindPriceInput, button, downloadTextFile, errorMessage, hideStatus, openDialog, showSection, showStatus, statusBadge } from './ui.js';
-import { addDays, addMonths, csvAmount, csvDocument, displayStatus, formatEuro, formatLongDate, formatShortDate, formatTimestamp, mondayOf, priceInputValue, todayInRome, weekDays } from './utils.js';
+import { addDays, addMonths, compactFigure, csvAmount, csvDocument, displayStatus, formatCount, formatDayHeader, formatEuro, formatLongDate, formatMonthShort, formatMonthTitle, formatPercent, formatShortDate, formatTimestamp, mondayOf, priceInputValue, todayInRome, weekDays } from './utils.js';
 
 startTapFeedback();
 
@@ -1142,9 +1146,227 @@ requesterForm.addEventListener('submit', async (event) => {
     }
 });
 
+/* ----------------------------------------------------------- statistics */
+
+/*
+ * Hotel: the figures and the two charts of a week, a month or a year. One
+ * request covers the period on screen and the one before it (the tiles
+ * compare the two); stats.js spreads the stays over their nights and sums
+ * them per bucket, chart-render.js draws the result. The checkboxes of the
+ * room types filter the rooms chart only; a hidden type keeps its colour,
+ * so the reader never has to learn the legend twice. The section loads
+ * when it is opened and every time it is opened again, so a decision taken
+ * elsewhere in the dashboard is reflected.
+ */
+const statsStatus = byId('stats-status');
+const statsRoomsFilter = byId('stats-rooms');
+const revenueChart = byId('revenue-chart');
+const roomsChart = byId('rooms-chart');
+
+/** @type {import('./stats.js').StayRow[]} stays touching the period on screen or the one before */
+let g_statsRows = [];
+
+/** @type {boolean} true once the section has loaded its first answer */
+let g_statsLoaded = false;
+
+/** @type {Set<string>} room types taken out of the rooms chart */
+const g_statsHiddenRooms = new Set();
+
+const statsView = createCalendarView({ title: byId('stats-title'), previous: byId('stats-prev'), next: byId('stats-next'), today: byId('stats-today'), switches: { week: byId('stats-view-week'), month: byId('stats-view-month'), year: byId('stats-view-year') } }, async (interval) => {
+    hideStatus(statsStatus);
+    const period = statsPeriod(interval.view, interval.date);
+    const previous = statsPeriod(interval.view, previousPeriodDate(interval.view, interval.date));
+    try {
+        g_statsRows = (await fetchStats(previous.from, period.to)).items;
+        g_statsLoaded = true;
+        drawStats();
+    } catch (error) {
+        showStatus(statsStatus, errorMessage(error), 'error');
+    }
+}, 'month');
+
+/**
+ * Every room type with a colour slot: the current types in their own order
+ * (the colour follows the position, so a type keeps it over time), then the
+ * types that only past stays still name, in alphabetical order.
+ * @returns {string[]}
+ */
+function statsRoomNames() {
+    const current = g_rooms.map((room) => room.name);
+    const past = [...new Set(g_statsRows.map((stay) => stay.room_type))].filter((name) => !current.includes(name)).sort();
+    return [...current, ...past];
+}
+
+/**
+ * @param {number} index - position of the room type in statsRoomNames()
+ * @returns {string} its colour: one of the slots, or the "other" grey past the last slot
+ */
+function roomColor(index) {
+    return index < CHART_SERIES_COLORS.length ? CHART_SERIES_COLORS[index] : CHART_OTHER_COLOR;
+}
+
+/**
+ * Labels of the buckets of a period: short ones under the x axis, long
+ * ones for tooltip and table.
+ * @param {import('./stats.js').Period} period
+ * @param {string} lang
+ * @returns {{short: string[], long: string[]}}
+ */
+function bucketLabels(period, lang) {
+    if (period.view === 'year') return { short: period.buckets.map((bucket) => formatMonthShort(bucket.from, lang)), long: period.buckets.map((bucket) => formatMonthTitle(bucket.from, lang)) };
+    const long = period.buckets.map((bucket) => formatLongDate(bucket.from, lang));
+    if (period.view === 'week') return { short: period.buckets.map((bucket) => formatDayHeader(bucket.from, lang)), long };
+    return { short: period.buckets.map((bucket) => String(Number(bucket.from.slice(8)))), long };
+}
+
+/**
+ * @param {'week'|'month'|'year'} view
+ * @returns {string} translation key of the first column of the tables and of the CSV
+ */
+function bucketHeaderKey(view) {
+    return view === 'year' ? 'stats.bucketMonth' : 'stats.bucketDay';
+}
+
+/**
+ * The six tiles: the figure of the period and, when the period before has
+ * one, the relative change. Occupancy needs the rooms of the hotel (the
+ * current types, so a hotel without types shows no occupancy); the average
+ * price covers the nights with a known total.
+ * @param {import('./stats.js').Aggregation} current
+ * @param {import('./stats.js').Aggregation} before
+ * @param {import('./stats.js').Period} period
+ * @param {import('./stats.js').Period} previous
+ * @param {string} lang
+ * @returns {void}
+ */
+function drawStatTiles(current, before, period, previous, lang) {
+    const totalRooms = g_rooms.reduce((sum, room) => sum + room.quantity, 0);
+    const nightsOf = (somePeriod) => somePeriod.buckets.reduce((sum, bucket) => sum + bucket.nights, 0);
+    const occupancy = (aggregation, somePeriod) => (totalRooms === 0 ? null : aggregation.totals.roomNights / (totalRooms * nightsOf(somePeriod)));
+    const averagePrice = (aggregation) => (aggregation.totals.pricedRoomNights === 0 ? null : aggregation.totals.quoted / aggregation.totals.pricedRoomNights);
+    const euro = (value) => formatEuro(value, lang);
+    const count = (value) => formatCount(value, lang);
+    const vsKey = { week: 'stats.vsWeek', month: 'stats.vsMonth', year: 'stats.vsYear' }[period.view];
+    /** @type {[string, number|null, number|null, (value: number) => string, boolean][]} tile id, value, previous value, formatter, whether a rise is good news */
+    const tiles = [['stat-paid', current.totals.paid, before.totals.paid, euro, true], ['stat-due', current.totals.due, before.totals.due, euro, false], ['stat-arrivals', current.totals.arrivals, before.totals.arrivals, count, true], ['stat-room-nights', current.totals.roomNights, before.totals.roomNights, count, true], ['stat-occupancy', occupancy(current, period), occupancy(before, previous), (value) => formatPercent(value, lang), true], ['stat-average-price', averagePrice(current), averagePrice(before), euro, true]];
+    for (const [id, value, previousValue, format, riseIsGood] of tiles) {
+        byId(id).textContent = value === null ? '–' : format(value);
+        const delta = byId(`${id}-delta`);
+        const change = value === null || previousValue === null ? null : relativeChange(value, previousValue);
+        delta.hidden = change === null;
+        if (change === null) continue;
+        delta.textContent = translate(vsKey, { delta: formatPercent(change, lang, true) });
+        delta.classList.toggle('is-up', riseIsGood && change > 0);
+        delta.classList.toggle('is-down', riseIsGood && change < 0);
+    }
+}
+
+/**
+ * The checkbox row of the rooms chart, rebuilt from the room types of the
+ * data; the ticks come from g_statsHiddenRooms, so they survive a redraw.
+ * @param {string[]} names
+ * @returns {void}
+ */
+function drawRoomsFilter(names) {
+    statsRoomsFilter.replaceChildren(...names.map((name, index) => {
+        const label = document.createElement('label');
+        label.className = 'check-label';
+        const checkbox = document.createElement('input');
+        checkbox.type = 'checkbox';
+        checkbox.checked = !g_statsHiddenRooms.has(name);
+        checkbox.addEventListener('change', () => {
+            if (checkbox.checked) g_statsHiddenRooms.delete(name);
+            else g_statsHiddenRooms.add(name);
+            drawRoomsChart();
+        });
+        const swatch = document.createElement('span');
+        swatch.className = 'swatch';
+        swatch.style.setProperty('--entry-color', roomColor(index));
+        const text = document.createElement('span');
+        text.textContent = name;
+        label.append(checkbox, swatch, text);
+        return label;
+    }));
+}
+
+/**
+ * The rooms chart alone (the filter redraws only this one): one line per
+ * visible room type in the fixed colour order; the types past the last
+ * colour slot add up into one "other" series. The axis is scaled on the
+ * visible series.
+ * @returns {void}
+ */
+function drawRoomsChart() {
+    const lang = currentLanguage();
+    const { view, date } = statsView.interval();
+    const period = statsPeriod(view, date);
+    const aggregation = aggregateStays(g_statsRows, period);
+    const zeros = () => period.buckets.map(() => 0);
+    const other = { key: 'other', name: translate('stats.otherRooms'), color: CHART_OTHER_COLOR, values: zeros() };
+    let otherShown = false;
+    const series = [];
+    statsRoomNames().forEach((name, index) => {
+        if (g_statsHiddenRooms.has(name)) return;
+        const values = aggregation.rooms.get(name) ?? zeros();
+        if (index < CHART_SERIES_COLORS.length) {
+            series.push({ key: name, name, color: CHART_SERIES_COLORS[index], values });
+            return;
+        }
+        otherShown = true;
+        other.values = other.values.map((value, bucket) => value + values[bucket]);
+    });
+    if (otherShown) series.push(other);
+    byId('stats-rooms-empty').hidden = series.length > 0;
+    const labels = bucketLabels(period, lang);
+    const maximum = Math.max(0, ...series.flatMap((entry) => entry.values));
+    renderLineChart(roomsChart, { labels: labels.short, longLabels: labels.long, slots: period.slots, series, scale: niceScale(maximum), formatValue: (value) => formatCount(value, lang), formatTick: (value) => compactFigure(value, lang), bucketHeader: translate(bucketHeaderKey(view)) });
+}
+
+/** Tiles, revenue chart, room filter and rooms chart of the period on screen. */
+function drawStats() {
+    if (!g_statsLoaded || g_config?.type !== 'hotel') return;
+    const lang = currentLanguage();
+    const { view, date } = statsView.interval();
+    const period = statsPeriod(view, date);
+    const previous = statsPeriod(view, previousPeriodDate(view, date));
+    const current = aggregateStays(g_statsRows, period);
+    const before = aggregateStays(g_statsRows, previous);
+    drawStatTiles(current, before, period, previous, lang);
+
+    const labels = bucketLabels(period, lang);
+    const money = [{ key: 'paid', name: translate('stats.paid'), color: CHART_PAID_COLOR, values: current.money.map((bucket) => bucket.paid) }, { key: 'due', name: translate('stats.due'), color: CHART_DUE_COLOR, values: current.money.map((bucket) => bucket.due) }];
+    const maximum = Math.max(0, ...current.money.map((bucket) => bucket.paid + bucket.due));
+    renderColumnChart(revenueChart, { labels: labels.short, longLabels: labels.long, slots: period.slots, series: money, scale: niceScale(maximum), formatValue: (value) => formatEuro(value, lang), formatTick: (value) => compactFigure(value, lang), bucketHeader: translate(bucketHeaderKey(view)) });
+
+    drawRoomsFilter(statsRoomNames());
+    drawRoomsChart();
+}
+
+/*
+ * CSV of the period on screen, one line per bucket: received, outstanding
+ * and the occupied rooms of every room type (hidden ones included: the file
+ * is the data, not the picture). Same conventions as the bookings export.
+ */
+byId('stats-export').addEventListener('click', () => {
+    if (!g_statsLoaded) return;
+    const lang = currentLanguage();
+    const { view, date } = statsView.interval();
+    const period = statsPeriod(view, date);
+    const aggregation = aggregateStays(g_statsRows, period);
+    const labels = bucketLabels(period, lang);
+    const names = statsRoomNames();
+    const header = [translate(bucketHeaderKey(view)), translate('stats.paid'), translate('stats.due'), ...names];
+    const roomsCell = (name, index) => formatCount(aggregation.rooms.get(name)?.[index] ?? 0, 'it');
+    const lines = period.buckets.map((_, index) => [labels.long[index], csvAmount(aggregation.money[index].paid), csvAmount(aggregation.money[index].due), ...names.map((name) => roomsCell(name, index))]);
+    downloadTextFile(translate('stats.fileName', { from: period.from, to: period.to }), csvDocument([header, ...lines]), 'text/csv');
+    showStatus(statsStatus, translate('done.statsExported'), 'ok');
+});
+
 /* ------------------------------------------------------------ navigation */
 
 for (const navButton of document.querySelectorAll('.nav-item')) navButton.addEventListener('click', () => showSection(navButton.dataset.target));
+// The Statistics section reloads whenever it is opened: the figures follow the decisions taken in the other sections.
+byId('nav-stats').addEventListener('click', () => statsView.refresh());
 
 /* ------------------------------------------------------------------ auth */
 
@@ -1166,6 +1388,7 @@ async function enterDashboard() {
     byId('change-password').hidden = false;
     byId('nav-rooms').hidden = g_config.type !== 'hotel';
     byId('nav-pricing').hidden = g_config.type !== 'hotel';
+    byId('nav-stats').hidden = g_config.type !== 'hotel';
     byId('nav-requesters').hidden = g_config.type !== 'facility';
     byId('cal-mode').hidden = g_config.type !== 'hotel';
     byId('export-csv').hidden = g_config.type !== 'hotel';
@@ -1241,6 +1464,7 @@ onLanguageChange(() => {
     drawRooms();
     drawPricing();
     drawPriceCalendar();
+    drawStats();
     if (g_config?.type === 'facility') drawRequesters();
 });
 

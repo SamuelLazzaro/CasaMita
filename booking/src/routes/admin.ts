@@ -150,6 +150,23 @@ admin.get('/export', async (c) => {
     return c.json({ from, to, items: results });
 });
 
+/**
+ * Hotel: the confirmed stays touching a date range (both ends included,
+ * check-out excluded), as the Statistics section needs them: dates, room
+ * type and figures only, no guest data. The browser spreads every stay
+ * over its nights and aggregates by day or month, so the rows are the raw
+ * material of every chart and figure of the section.
+ */
+admin.get('/stats', async (c) => {
+    if (c.var.venue.type !== 'hotel') return c.json({ error: 'not_found' }, 404);
+    const from = c.req.query('from') ?? '';
+    const to = c.req.query('to') ?? '';
+    if (!isValidDate(from) || !isValidDate(to)) return c.json({ error: 'invalid_date' }, 400);
+    if (to < from) return c.json({ error: 'period_reversed' }, 400);
+    const { results } = await c.var.db.prepare(`SELECT id, check_in, check_out, room_type, quoted_total, paid_amount, payment_status FROM requests WHERE type = 'hotel' AND status = 'approved' AND check_in <= ?2 AND check_out > ?1 ORDER BY check_in, id`).bind(from, to).all();
+    return c.json({ from, to, items: results });
+});
+
 /** Requests by status (pending by default), newest first for the inbox. */
 admin.get('/requests', async (c) => {
     const status = c.req.query('status') ?? 'pending';

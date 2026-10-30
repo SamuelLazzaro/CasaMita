@@ -64,6 +64,25 @@
     /* share of a status color in the wash of calendar entries and legend swatches */
     --entry-wash: 14%;
 
+    /* statistics charts (dashboard, hotel): a validated categorical palette
+       for the room type series, in a fixed order (a type keeps its colour
+       whatever the others do), plus the two steps of one blue for the money
+       received (dark) and still expected (light). Fixed, never the venue
+       accent: the series must stay apart from each other, not match the brand. */
+    --chart-series-1: #2a78d6;
+    --chart-series-2: #eb6834;
+    --chart-series-3: #1baf7a;
+    --chart-series-4: #eda100;
+    --chart-series-5: #e87ba4;
+    --chart-series-6: #008300;
+    --chart-series-7: #6250d6;
+    --chart-series-other: #898781;
+    --chart-paid: #2a78d6;
+    --chart-due: #86b6ef;
+    --chart-ink-muted: #898781;
+    --chart-gridline: #e1e0d9;
+    --chart-baseline: #c3c2b7;
+
     /* layout */
     --page-width: 760px;
     --space-1: 0.25rem;

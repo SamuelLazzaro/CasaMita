@@ -44,6 +44,10 @@
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="1" x2="12" y2="23"></line><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"></path></svg>
                 <span data-i18n="nav.pricing">Prezzi</span>
             </button>
+            <button type="button" class="nav-item" id="nav-stats" data-target="section-stats" hidden>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="4" y1="20" x2="20" y2="20"></line><rect x="6" y="11" width="3" height="9"></rect><rect x="11" y="5" width="3" height="15"></rect><rect x="16" y="14" width="3" height="6"></rect></svg>
+                <span data-i18n="nav.stats">Statistiche</span>
+            </button>
             <button type="button" class="nav-item" id="nav-requesters" data-target="section-requesters" hidden>
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg>
                 <span data-i18n="nav.requesters">Società</span>
@@ -234,6 +238,140 @@
                     </form>
                     <ul id="discounts-list" class="list"></ul>
                     <p id="discounts-empty" class="hint" data-i18n="pricing.noDiscounts" hidden>Nessuno sconto per durata.</p>
+                </section>
+
+                <!-- Hotel only: revenue and occupied rooms of a week, a month or a year (js/stats.js, js/chart-render.js). -->
+                <section id="section-stats" class="panel" data-section hidden>
+                    <div class="panel-header">
+                        <h2 data-i18n="stats.title">Statistiche</h2>
+                        <div class="panel-header-actions">
+                            <button type="button" class="btn" id="stats-export" data-i18n="stats.export">Esporta CSV</button>
+                        </div>
+                    </div>
+                    <p class="hint" data-i18n="stats.intro">Solo prenotazioni confermate. Gli importi di un soggiorno sono ripartiti sulle sue notti; una barra per giorno nelle viste settimana e mese, per mese nella vista anno.</p>
+                    <div class="view-switch" role="group">
+                        <button type="button" class="btn btn-small" id="stats-view-week" aria-pressed="false" data-i18n="calendar.week">Settimana</button>
+                        <button type="button" class="btn btn-small" id="stats-view-month" aria-pressed="true" data-i18n="calendar.month">Mese</button>
+                        <button type="button" class="btn btn-small" id="stats-view-year" aria-pressed="false" data-i18n="calendar.year">Anno</button>
+                    </div>
+                    <div class="toolbar">
+                        <button type="button" class="btn btn-arrow" id="stats-prev" aria-label="Precedente">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 6 9 12 15 18"></polyline></svg>
+                        </button>
+                        <div class="toolbar-center">
+                            <h3 id="stats-title">&nbsp;</h3>
+                            <button type="button" class="btn btn-text" id="stats-today" data-i18n="calendar.today">Oggi</button>
+                        </div>
+                        <button type="button" class="btn btn-arrow" id="stats-next" aria-label="Successivo">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 6 15 12 9 18"></polyline></svg>
+                        </button>
+                    </div>
+                    <p id="stats-status" class="status" role="status" hidden></p>
+
+                    <!-- Figures of the period; the delta line compares with the period before. -->
+                    <div class="stat-tiles" id="stats-tiles">
+                        <div class="stat-tile">
+                            <span class="stat-label" data-i18n="stats.paid">Incassato</span>
+                            <span class="stat-value" id="stat-paid">–</span>
+                            <span class="stat-delta" id="stat-paid-delta" hidden></span>
+                        </div>
+                        <div class="stat-tile">
+                            <span class="stat-label" data-i18n="stats.due">Da incassare</span>
+                            <span class="stat-value" id="stat-due">–</span>
+                            <span class="stat-delta" id="stat-due-delta" hidden></span>
+                        </div>
+                        <div class="stat-tile">
+                            <span class="stat-label" data-i18n="stats.arrivals">Arrivi</span>
+                            <span class="stat-value" id="stat-arrivals">–</span>
+                            <span class="stat-delta" id="stat-arrivals-delta" hidden></span>
+                        </div>
+                        <div class="stat-tile">
+                            <span class="stat-label" data-i18n="stats.roomNights">Notti vendute</span>
+                            <span class="stat-value" id="stat-room-nights">–</span>
+                            <span class="stat-delta" id="stat-room-nights-delta" hidden></span>
+                        </div>
+                        <div class="stat-tile">
+                            <span class="stat-label" data-i18n="stats.occupancy">Occupazione media</span>
+                            <span class="stat-value" id="stat-occupancy">–</span>
+                            <span class="stat-delta" id="stat-occupancy-delta" hidden></span>
+                        </div>
+                        <div class="stat-tile">
+                            <span class="stat-label" data-i18n="stats.averagePrice">Prezzo medio a notte</span>
+                            <span class="stat-value" id="stat-average-price">–</span>
+                            <span class="stat-delta" id="stat-average-price-delta" hidden></span>
+                        </div>
+                    </div>
+
+                    <figure class="chart" id="revenue-chart">
+                        <figcaption>
+                            <h3 data-i18n="stats.revenueTitle">Entrate</h3>
+                            <p class="hint" data-i18n="stats.revenueHint">Incassato (acconti e saldi ricevuti) e ancora da incassare, per le notti del periodo.</p>
+                        </figcaption>
+                        <div class="legend">
+                            <span class="chip"><span class="swatch is-chart-paid"></span> <span data-i18n="stats.paid">Incassato</span></span>
+                            <span class="chip"><span class="swatch is-chart-due"></span> <span data-i18n="stats.due">Da incassare</span></span>
+                        </div>
+                        <div class="chart-scroll calendar-scroll">
+                            <div class="chart-plot">
+                                <svg class="chart-svg" viewBox="0 0 760 260" role="group" data-i18n-label="stats.revenueTitle" aria-label="Entrate">
+                                    <g class="chart-grid"></g>
+                                    <rect class="chart-highlight" x="0" y="16" width="0" height="216"></rect>
+                                    <g class="chart-marks"></g>
+                                    <g class="chart-axis-y"></g>
+                                    <g class="chart-axis-x"></g>
+                                    <g class="chart-hits"></g>
+                                </svg>
+                                <div class="chart-tooltip" hidden>
+                                    <strong class="chart-tooltip-title"></strong>
+                                    <ul class="chart-tooltip-rows"></ul>
+                                </div>
+                            </div>
+                        </div>
+                        <details class="chart-table">
+                            <summary data-i18n="stats.table">Tabella dei dati</summary>
+                            <div class="table-scroll">
+                                <table class="table">
+                                    <thead><tr></tr></thead>
+                                    <tbody></tbody>
+                                </table>
+                            </div>
+                        </details>
+                    </figure>
+
+                    <figure class="chart" id="rooms-chart">
+                        <figcaption>
+                            <h3 data-i18n="stats.roomsTitle">Camere occupate</h3>
+                            <p class="hint" data-i18n="stats.roomsHint">Camere occupate per notte, per tipologia (nella vista anno: media per notte del mese). Togli la spunta a una tipologia per nasconderla; il grafico si riscala sulle tipologie visibili.</p>
+                        </figcaption>
+                        <!-- One checkbox per room type, filled by admin.js from the room types and the data of the period. -->
+                        <div class="legend chart-series-filter" id="stats-rooms" role="group" data-i18n-label="stats.roomsFilter" aria-label="Tipologie nel grafico"></div>
+                        <div class="chart-scroll calendar-scroll">
+                            <div class="chart-plot">
+                                <svg class="chart-svg" viewBox="0 0 760 260" role="group" data-i18n-label="stats.roomsTitle" aria-label="Camere occupate">
+                                    <g class="chart-grid"></g>
+                                    <rect class="chart-highlight" x="0" y="16" width="0" height="216"></rect>
+                                    <g class="chart-marks"></g>
+                                    <g class="chart-axis-y"></g>
+                                    <g class="chart-axis-x"></g>
+                                    <g class="chart-hits"></g>
+                                </svg>
+                                <div class="chart-tooltip" hidden>
+                                    <strong class="chart-tooltip-title"></strong>
+                                    <ul class="chart-tooltip-rows"></ul>
+                                </div>
+                            </div>
+                        </div>
+                        <p class="hint" id="stats-rooms-empty" data-i18n="stats.roomsEmpty" hidden>Nessuna tipologia selezionata.</p>
+                        <details class="chart-table">
+                            <summary data-i18n="stats.table">Tabella dei dati</summary>
+                            <div class="table-scroll">
+                                <table class="table">
+                                    <thead><tr></tr></thead>
+                                    <tbody></tbody>
+                                </table>
+                            </div>
+                        </details>
+                    </figure>
                 </section>
 
                 <section id="section-requesters" class="panel" data-section hidden>

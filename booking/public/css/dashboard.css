@@ -1137,3 +1137,221 @@ html.is-keyboard-input .cal-slot.is-selectable:focus-visible {
     columns: 2;
 }
 
+
+/* ------------------------------------------------- statistics (hotel) */
+
+/* Figures of the period: a row of tiles, as many per line as fit. */
+.stat-tiles {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    gap: var(--space-2);
+    margin-bottom: var(--space-4);
+}
+
+.stat-tile {
+    display: flex;
+    flex-direction: column;
+    gap: 0.15rem;
+    padding: var(--space-2) var(--space-3);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--surface);
+}
+
+.stat-label {
+    font-size: 0.78rem;
+    color: var(--text-muted);
+}
+
+.stat-value {
+    font-size: 1.35rem;
+    font-weight: 600;
+    line-height: 1.2;
+}
+
+/* "vs the period before": green when up is good, red when down is bad; neutral where up means nothing good (money still due). */
+.stat-delta {
+    font-size: 0.75rem;
+    color: var(--text-muted);
+}
+
+.stat-delta.is-up {
+    color: var(--ok);
+}
+
+.stat-delta.is-down {
+    color: var(--error);
+}
+
+.chart {
+    margin: 0 0 var(--space-4);
+}
+
+.chart figcaption h3 {
+    margin: 0 0 var(--space-1);
+    font-size: 1rem;
+}
+
+.chart figcaption .hint {
+    margin-bottom: var(--space-3);
+}
+
+/* Chart swatches are the full series colour (the marks are solid), not the wash of the calendar chips. */
+.chart .swatch {
+    background: var(--entry-color);
+}
+
+.swatch.is-chart-paid {
+    --entry-color: var(--chart-paid);
+}
+
+.swatch.is-chart-due {
+    --entry-color: var(--chart-due);
+}
+
+/* The room type filter: a checkbox per type with its colour. */
+.chart-series-filter .check-label {
+    align-items: center;
+    font-size: 0.8rem;
+}
+
+.chart-series-filter .check-label input {
+    margin: 0;
+}
+
+/* The plot is as wide as the SVG (js/chart-render.js sizes both in px: the
+   scroll box when the slots fit, more when they do not, so only the 31
+   days of a month scroll sideways on a phone). */
+.chart-plot {
+    position: relative;
+}
+
+.chart-svg {
+    display: block;
+    overflow: visible;
+    font-size: 11px;
+}
+
+.chart-gridline,
+.chart-baseline {
+    stroke: var(--chart-gridline);
+    stroke-width: 1;
+    vector-effect: non-scaling-stroke;
+}
+
+.chart-baseline {
+    stroke: var(--chart-baseline);
+}
+
+.chart-tick,
+.chart-label {
+    fill: var(--chart-ink-muted);
+    font-variant-numeric: tabular-nums;
+}
+
+.chart-value {
+    fill: var(--text);
+    font-weight: 600;
+}
+
+.chart-line {
+    fill: none;
+    stroke-width: 2;
+    stroke-linejoin: round;
+    stroke-linecap: round;
+}
+
+/* The ring in the surface colour keeps a marker legible where lines cross. */
+.chart-marker {
+    stroke: var(--surface);
+    stroke-width: 2;
+}
+
+/* The slot under the pointer (or focus) gets a wash behind its marks. */
+.chart-highlight {
+    fill: var(--accent-tint);
+    pointer-events: none;
+}
+
+.chart-hit {
+    fill: transparent;
+    outline: none;
+}
+
+html.is-keyboard-input .chart-hit:focus-visible {
+    stroke: var(--accent-dark);
+    stroke-width: 2;
+    vector-effect: non-scaling-stroke;
+}
+
+/* The tooltip floats over the plot at the slot; in the right half it opens to the left. */
+.chart-tooltip {
+    --tooltip-left: 0px;
+    position: absolute;
+    top: var(--space-2);
+    left: var(--tooltip-left);
+    transform: translateX(10px);
+    min-width: 150px;
+    padding: var(--space-2) 0.65rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--surface);
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+    font-size: 0.8rem;
+    pointer-events: none;
+    z-index: 2;
+}
+
+.chart-tooltip.is-flipped {
+    transform: translateX(calc(-100% - 10px));
+}
+
+.chart-tooltip-title {
+    display: block;
+    margin-bottom: 0.3rem;
+}
+
+.chart-tooltip-rows {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.chart-tooltip-rows li {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    white-space: nowrap;
+}
+
+.chart-tooltip-rows li span:last-child {
+    color: var(--text-muted);
+}
+
+/* Line key of a tooltip row: a short stroke of the series colour. */
+.chart-tooltip-key {
+    flex-shrink: 0;
+    width: 12px;
+    height: 3px;
+    border-radius: 2px;
+    background: var(--series-color);
+}
+
+/* The table twin of the chart, folded under a disclosure. */
+.chart-table {
+    margin-top: var(--space-2);
+}
+
+.chart-table summary {
+    cursor: pointer;
+    font-size: 0.85rem;
+    color: var(--accent-text);
+}
+
+.chart-table .table-scroll {
+    margin-top: var(--space-2);
+}
+
+.chart-table td {
+    font-variant-numeric: tabular-nums;
+}

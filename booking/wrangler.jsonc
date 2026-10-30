@@ -84,6 +84,13 @@
             "database_name": "booking-casamita-ristorante",
             "database_id": "4acea2a6-bfdf-4e73-bd2c-c56c6a45df42",
             "migrations_dir": "./migrations"
+        },
+        {
+            // Hotel Demo (hotel)
+            "binding": "DB_HOTEL_DEMO",
+            "database_name": "booking-hotel-demo",
+            "database_id": "589e4a15-157e-4ad8-b4fc-f24aabf47a03",
+            "migrations_dir": "./migrations"
         }
     ]
 }

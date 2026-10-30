@@ -24,6 +24,25 @@ export const STATUS_OK_CLASS = 'is-ok';
 /** @type {string} CSS class of the status message when something went wrong */
 export const STATUS_ERROR_CLASS = 'is-error';
 
+/* --- statistics charts (see js/chart-render.js and the --chart-* tokens in css/base.css) --- */
+
+/**
+ * Colours of the room type series, in the fixed order of the slots: a room
+ * type keeps its colour whatever the other types do (hidden or not). Past
+ * the last slot the remaining types fold into one "other" series.
+ * @type {string[]}
+ */
+export const CHART_SERIES_COLORS = ['var(--chart-series-1)', 'var(--chart-series-2)', 'var(--chart-series-3)', 'var(--chart-series-4)', 'var(--chart-series-5)', 'var(--chart-series-6)', 'var(--chart-series-7)'];
+
+/** @type {string} colour of the folded "other room types" series */
+export const CHART_OTHER_COLOR = 'var(--chart-series-other)';
+
+/** @type {string} colour of the money received (revenue chart) */
+export const CHART_PAID_COLOR = 'var(--chart-paid)';
+
+/** @type {string} colour of the money still expected (revenue chart) */
+export const CHART_DUE_COLOR = 'var(--chart-due)';
+
 /* --- tap feedback (see js/tap-feedback.js and .is-tapped in css/base.css) --- */
 
 /** @type {number} how long (ms) the tap feedback stays on screen before the action runs */

@@ -93,7 +93,7 @@ booking/
 │   ├── conditions.html   # condizioni di prenotazione della struttura, it/en (identità, testo, esclusione del recesso)
 │   ├── legal.html        # note legali del deploy alla radice (/legal): chi gestisce il servizio, dati di sicurezza
 │   ├── css/              # base / layout / components / password-toggle / phone-input / dialog / dashboard / main (@import)
-│   └── js/               # constants / translations / i18n / utils / tenant / api / ui / form-* / calendar-* / slot-calendar / add-shortcut / password-toggle / phone-input + phone-countries / dialog / main / booking / admin / area / privacy
+│   └── js/               # constants / translations / i18n / utils / tenant / api / ui / form-* / calendar-* / slot-calendar / add-shortcut / stats + chart-render (statistiche hotel) / password-toggle / phone-input + phone-countries / dialog / main / booking / admin / area / privacy
 └── test/                 # vitest + @cloudflare/vitest-pool-workers
 ```
 
@@ -368,6 +368,39 @@ fermi, scorre solo il corpo, che a ogni apertura riparte dall'alto. Sezioni:
 - **Camere** (solo hotel): tipologie di camera con prezzo base, create,
   modificate ed eliminate da un popup, più le camere libere per le date
   scelte.
+- **Statistiche** (solo hotel): entrate e camere occupate di una settimana
+  (una barra per giorno), di un mese (una barra per giorno, spazio fisso per
+  31) o di un anno (una barra per mese), con la stessa toolbar del
+  calendario (frecce, "Oggi"). Contano solo le prenotazioni confermate; gli
+  importi di un soggiorno sono ripartiti in parti uguali sulle sue notti
+  (`js/stats.js`), così un soggiorno di dieci notti pagato il primo giorno
+  non fa un picco quel giorno. In testa sei indicatori del periodo, ognuno
+  con la variazione rispetto al periodo precedente: incassato (somma di
+  `paid_amount`, acconti compresi), da incassare (differenza con il totale
+  concordato), arrivi (check-in nel periodo), notti vendute, occupazione
+  media (notti vendute / camere × notti; richiede le tipologie correnti) e
+  prezzo medio a notte (sulle notti con totale noto). Il grafico **Entrate**
+  impila incassato e da incassare; il grafico **Camere occupate** ha una
+  linea per tipologia (camere occupate per notte; nella vista anno la media
+  per notte del mese) con una casella di spunta per tipologia: le tipologie
+  tolte spariscono dal grafico, che si riscala sul massimo delle serie
+  visibili (l'asse parte sempre da zero e sale al valore "tondo" più vicino
+  sopra il massimo). Ogni tipologia conserva il proprio colore, in ordine di
+  creazione; le tipologie cancellate ma presenti nello storico seguono in
+  coda, e oltre la settima tutte confluiscono in "Altre tipologie". I grafici
+  sono SVG costruiti nel browser (`js/chart-render.js`, nessuna libreria),
+  disegnati in pixel reali e mai scalati: il grafico riempie la larghezza
+  disponibile e una colonna non scende mai sotto i 19px, così su un telefono
+  il mese scorre in orizzontale mentre settimana e anno entrano per intero
+  e si allargano; una rotazione o un ridimensionamento ridisegna il grafico.
+  Passando col mouse (o con Tab) su una colonna compare il riquadro con i
+  valori di tutte le serie, e sotto ogni grafico "Tabella dei dati" apre la
+  stessa tabella in HTML. **Esporta CSV** scarica le righe del periodo in
+  vista (giorno o mese, incassato, da incassare, una colonna per tipologia),
+  con le stesse convenzioni dell'export delle prenotazioni. I dati arrivano
+  da `GET /api/admin/stats`, che restituisce i soli soggiorni confermati che
+  toccano l'intervallo con date, tipologia e importi, senza dati del cliente;
+  l'aggregazione per giorno o mese avviene nel browser.
 - **Società** (solo impianto): creazione, modifica, sospensione (annulla le
   prenotazioni future e libera gli slot), rigenerazione e reinvio del link
   personale. La prenotazione diretta richiede una società già registrata.
@@ -392,6 +425,7 @@ Percorsi sotto `/<slug>`, tranne login e logout:
 | `PATCH /api/admin/requests/:id` | modifica di una prenotazione in attesa o confermata: stessi campi della prenotazione diretta più `notify` (false per non avvisare il cliente); risponde con `changed` (colonne cambiate, incluso `payment_status` quando il nuovo totale lo fa cambiare) e `item`; 409 `cannot_edit`, `in_past`, `room_unavailable`, `slots_taken` |
 | `GET /api/admin/availability?check_in=&check_out=&exclude=` | hotel: camere libere escludendo una prenotazione dal conteggio (quella in modifica) |
 | `GET /api/admin/export?from=&to=` | hotel: righe dell'export CSV, soggiorni che toccano l'intervallo (confermati, rifiutati, annullati), solo le colonne esportate; 400 `invalid_date`, `period_reversed` |
+| `GET /api/admin/stats?from=&to=` | hotel: soggiorni confermati che toccano l'intervallo, per la sezione Statistiche (`id`, date, tipologia, totale concordato, cifra pagata, stato pagamento; nessun dato del cliente); 400 `invalid_date`, `period_reversed` |
 | `POST /api/admin/bookings` | prenotazione diretta, campi per tipologia |
 | `GET /api/admin/pricing`, `POST /api/admin/pricing/periods`, `PATCH/DELETE /api/admin/pricing/periods/:id`, `POST/DELETE /api/admin/pricing/discounts[/:id]` | hotel: prezzi base, periodi (409 `period_overlap`) e sconti |
 | `PUT /api/admin/pricing/days/:date` | hotel: prezzo di una tipologia (`room_type`) in un giorno, come periodo di un giorno che spezza quello che lo copre; `price_per_night: null` riporta il giorno al prezzo base; 409 `day_past` |
