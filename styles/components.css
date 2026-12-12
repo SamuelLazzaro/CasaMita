@@ -491,7 +491,7 @@
 /* ==========================================================================
    Booking embed
    The form itself lives in the booking Worker and arrives as an iframe
-   (booking/public/embed.js): this is only the white card around it, in
+   (public/embed.js of the booking repository): this is only the white card around it, in
    the same shape the old on-page form had. The iframe has a transparent
    background, so the card colour is what the visitor sees behind the fields.
    ========================================================================== */
