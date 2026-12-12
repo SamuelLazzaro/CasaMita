@@ -1,7 +1,7 @@
 # Prossimi passi: messa in produzione del Worker `booking`
 
 Stato al 23 ottobre 2026. Tutto il codice è committato: modello in
-`D:\Personal\Claude\modules\booking` (fino a `cc2fa7e`), copia di deploy in
+`C:\Personal\Claude\modules\booking` (fino a `cc2fa7e`), copia di deploy in
 questa cartella (`e734c07`). Le migrazioni 0002 e 0003 del direttorio sono già
 applicate in produzione e il colore `#237a87` è già impostato per le due
 strutture di Casa Mita. Il Worker `booking` **non esiste ancora** su
@@ -115,7 +115,7 @@ prova. Nessun deploy necessario.
 
 ## 9. Contratto con Casa Mita
 
-Il modello è `D:\Personal\Claude\modules\booking\docs\contratto-servizio-e-nomina-responsabile.docx`
+Il modello è `C:\Personal\Claude\modules\booking\docs\contratto-servizio-e-nomina-responsabile.docx`
 (non sta in questo repo, che è pubblico).
 
 1. Compila le parti tra parentesi quadre (tuoi dati, dati di Casa Mita,
@@ -136,8 +136,8 @@ Il modello è `D:\Personal\Claude\modules\booking\docs\contratto-servizio-e-nomi
 Nessun push è stato fatto. Quando sei pronto:
 
 ```
-cd D:\Personal\Claude && git push
-cd D:\Personal\NewCasaMita && git push
+cd C:\Personal\Claude && git push
+cd C:\Personal\CasaMita && git push
 ```
 
 ## 11. Rinviati a dopo (decisioni del 23 ottobre 2026)

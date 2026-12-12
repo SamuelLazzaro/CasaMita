@@ -17,14 +17,14 @@ Rifacimento completo di https://www.ristorantealbergocasamita.it/ mantenendone l
 - `styles/` — CSS (reset e custom properties in `main.css`, moduli separati per componenti/layout)
 - `src/` — JavaScript ES6+ a moduli (entry point `main.js`)
 - `booking/` — servizio di prenotazione (Cloudflare Workers + Hono, D1, Brevo), istanza
-  `hotel` del modulo `D:\Personal\Claude\modules\booking`: progetto Node separato con il
+  `hotel` del modulo `C:\Personal\Claude\modules\booking`: progetto Node separato con il
   proprio `package.json`, deploy indipendente dal sito
 
 ## Decisioni di progetto
 
 - **One-page a sezioni** con ancore: Home, Chi siamo, Ristorante–Menu, B&B–Camere,
   Prenotazioni camere, Dove siamo, Contatti. Niente recensioni clienti.
-- **Hamburger + nav off-canvas** ripresi dal progetto `d:\Personal\CardanoSkating`
+- **Hamburger + nav off-canvas** ripresi dal progetto `C:\Personal\CardanoSkating`
   (3 barre → X guidate da `aria-expanded`, overlay, Esc, focus handling, tap-feedback).
 - **Palette** estratta dal sito live (kit Elementor + CSS inline):
   - teal scuro `#237A87` (colore primario/brand)
@@ -55,7 +55,7 @@ Rifacimento completo di https://www.ristorantealbergocasamita.it/ mantenendone l
   4, 6 e 7 insieme a Brevo). Google Maps
   ("Dove siamo") è dietro il componente riusabile `consent-gate`
   (`src/consent-gate.js` + `styles/consent-gate.css`, copiato da
-  `D:\Personal\Claude\components\consent-gate\`), chiave `casamita-maps-consent`.
+  `C:\Personal\Claude\components\consent-gate\`), chiave `casamita-maps-consent`.
   Banner cookie ("Accetta tutto" / "Solo tecnici", scelta salvata in
   `casamita-cookie-consent`) e FAB cookie di revoca: vanno inclusi in **ogni**
   pagina (markup in fondo a `privacy.html`/`index.html`, init `initCookieBanner()`).
