@@ -504,12 +504,13 @@
                         riepilogo e ti confermeremo la prenotazione al più presto.</p>
                 </div>
 
-                <!-- Booking form served by the booking Worker (booking/ in this repo)
-                     and embedded as an auto-resizing iframe by its embed.js. The
-                     script also keeps the form in the language of this page
-                     (<html lang>), so the language FAB switches both.
+                <!-- Booking form served by the booking Worker (separate private
+                     repository, C:\Personal\Booking) and embedded as an
+                     auto-resizing iframe by its embed.js. The script also keeps
+                     the form in the language of this page (<html lang>), so the
+                     language FAB switches both.
                      TODO before go-live: replace the host below with the address
-                     printed by `npm run deploy` (see booking/README.md). -->
+                     printed by `npm run deploy` in the booking repository. -->
                 <div class="booking-embed reveal" id="booking">
                     <p class="booking-embed-fallback">
                         <span data-i18n="booking.fallback">Se il modulo non compare, apri la pagina di

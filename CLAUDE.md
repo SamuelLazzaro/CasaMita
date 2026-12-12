@@ -6,8 +6,6 @@ Rifacimento completo di https://www.ristorantealbergocasamita.it/ mantenendone l
 ## Comandi
 
 - `npm run dev` — dev server locale sulla root del progetto (`index.html` è servito su `/`)
-- `cd booking && npm run dev` — Worker delle prenotazioni in locale (`http://localhost:8787`,
-  dashboard su `/admin`); `npm test`, `npm run typecheck`, `npm run deploy` (vedi `booking/README.md`)
 
 ## Struttura
 
@@ -16,9 +14,11 @@ Rifacimento completo di https://www.ristorantealbergocasamita.it/ mantenendone l
 - `public/` — asset statici: favicon, `assets/img/`, `assets/fonts/`
 - `styles/` — CSS (reset e custom properties in `main.css`, moduli separati per componenti/layout)
 - `src/` — JavaScript ES6+ a moduli (entry point `main.js`)
-- `booking/` — servizio di prenotazione (Cloudflare Workers + Hono, D1, Brevo), istanza
-  `hotel` del modulo `C:\Personal\Claude\modules\booking`: progetto Node separato con il
-  proprio `package.json`, deploy indipendente dal sito
+
+Il servizio di prenotazione (Cloudflare Workers + Hono, D1, Brevo) **non** sta in questo
+repo: vive nel repo privato `C:\Personal\Booking` (deploy multi-struttura del modulo
+`C:\Personal\Claude\modules\booking`), estratto da qui il 12/12/2026 con la sua
+cronologia. Il sito lo usa solo via URL (vedi "Prenotazioni camere").
 
 ## Decisioni di progetto
 
@@ -34,7 +34,7 @@ Rifacimento completo di https://www.ristorantealbergocasamita.it/ mantenendone l
   - bianco `#FFFFFF`
 - **Logo** bianco su trasparente (`public/assets/img/logo-casa-mita.png`): usarlo solo
   su sfondo colorato (teal), mai su bianco.
-- **Prenotazioni camere**: il form è servito dal Worker in `booking/` e incorporato in
+- **Prenotazioni camere**: il form è servito dal Worker `booking` (repo `C:\Personal\Booking`) e incorporato in
   `index.html` come iframe ad altezza automatica tramite il suo `embed.js`
   (`<div id="booking">` + `<script src="https://<worker>/embed.js" data-slug="casamita">`).
   Il Worker serve più strutture: Casa Mita è la struttura `casamita`, i suoi indirizzi
